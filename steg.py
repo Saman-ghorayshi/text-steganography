@@ -230,15 +230,15 @@ def img_encode(data: bytes, cover_png: bytes) -> bytes:
     # Convert to whatever mode it's in; we keep mode but operate on RGB(A) list
     if img.mode not in ("RGB", "RGBA"):
         img = img.convert("RGB")
-    pixels = list(img.getdata())
+    pixels = list(_get_pixels(img))
     has_alpha = img.mode == "RGBA"
     width, height = img.size
     capacity = (width * height * 3) // 8 - 4
-    payload = _length_prefix(data)
-    if len(payload) > capacity:
+    if len(data) > capacity:
         raise ValueError(
-            f"cover too small: need {len(payload)} bytes of LSB capacity, have {capacity}"
+            f"cover too small: need {len(data)} bytes of LSB capacity, have {capacity}"
         )
+    payload = _length_prefix(data)
     bits = _bytes_to_bits(payload)
 
     out = []
@@ -278,20 +278,27 @@ def img_decode(stego_png: bytes) -> bytes:
     img.load()
     if img.mode not in ("RGB", "RGBA"):
         img = img.convert("RGB")
-    pixels = list(img.getdata())
-
-    bits = ""
-    for px in pixels:
-        for ch in range(3):
-            bits += str(px[ch] & 1)
-
-    if len(bits) < 32:
+    width, height = img.size
+    max_bits = width * height * 3
+    if max_bits < 32:
         return b""
-    declared = int(bits[:32], 2)
-    needed = 32 + declared * 8
-    if needed > len(bits):
-        return b""  # truncated / corrupted
-    return _bits_to_bytes(bits[32:needed])
+
+    bits = []
+    needed = None
+    for px in _get_pixels(img):
+        for ch in range(3):
+            bits.append("1" if (px[ch] & 1) else "0")
+            n = len(bits)
+            if needed is None and n == 32:
+                declared = int("".join(bits), 2)
+                if declared == 0:
+                    return b""
+                needed = 32 + declared * 8
+                if needed > max_bits:
+                    return b""  # truncated / corrupted
+            if needed is not None and n == needed:
+                return _bits_to_bytes("".join(bits[32:needed]))
+    return b""
 
 
 # ---------------------------------------------------------------------------# Method: frames (PNG sequence LSB)
@@ -306,6 +313,18 @@ def img_decode(stego_png: bytes) -> bytes:
 
 import glob as _glob
 import os as _os
+import re as _re
+
+
+def _get_pixels(img):
+    """Return pixel sequence using Pillow 12+'s get_flattened_data() with fallback."""
+    return getattr(img, "get_flattened_data", img.getdata)()
+
+
+def _natural_sort_key(path_or_name: str):
+    """Sort frame2.png before frame10.png instead of lexicographic order."""
+    base = _os.path.basename(path_or_name)
+    return [int(part) if part.isdigit() else part.lower() for part in _re.split(r"(\d+)", base)]
 
 
 def _load_frame_dir(cover_dir):
@@ -316,7 +335,7 @@ def _load_frame_dir(cover_dir):
     if not _os.path.isdir(cover_dir):
         raise ValueError(f"cover dir is not a directory: {cover_dir!r}")
     pattern = _os.path.join(cover_dir, "frame*.png")
-    paths = sorted(_glob.glob(pattern))
+    paths = sorted(_glob.glob(pattern), key=_natural_sort_key)
     if not paths:
         raise ValueError(f"no PNG files matching frame*.png in {cover_dir!r}")
     Image = _require_pil()
@@ -364,12 +383,12 @@ def frames_encode(data: bytes, cover_dir: str):
     import io as _io
 
     capacity = len(frames) * (w * h * 3) // 8 - 4
-    payload = _length_prefix(data)
-    if len(payload) > capacity:
+    if len(data) > capacity:
         raise ValueError(
-            f"cover too small: need {len(payload)} bytes across {len(frames)} "
+            f"cover too small: need {len(data)} bytes across {len(frames)} "
             f"frames, have {capacity}"
         )
+    payload = _length_prefix(data)
     bits = _bytes_to_bits(payload)
 
     # Walk frames in order, writing payload bits into RGB LSBs.
@@ -377,7 +396,7 @@ def frames_encode(data: bytes, cover_dir: str):
     bit_idx = 0
     result = []
     for fname, img in frames:
-        pixels = list(img.getdata())
+        pixels = list(_get_pixels(img))
         has_alpha = img.mode == "RGBA"
         out = []
         for px in pixels:
@@ -407,12 +426,13 @@ def frames_decode(stego_frames: dict) -> bytes:
     if not isinstance(stego_frames, dict):
         raise TypeError("stego_frames must be a dict {filename: bytes}")
 
-    # Sort filenames to match encode order
-    names = sorted(stego_frames)
+    # Sort filenames naturally to match encode order (frame2 before frame10)
+    names = sorted(stego_frames, key=_natural_sort_key)
     if not names:
         return b""
 
-    bits = ""
+    bits = []
+    needed = None
     ref_size = None
     for name in names:
         data = stego_frames[name]
@@ -432,19 +452,24 @@ def frames_decode(stego_frames: dict) -> bytes:
                 f"frames must have uniform dimensions: {name} is {img.size}, "
                 f"expected {ref_size}"
             )
-        for px in img.getdata():
+        if needed is not None and len(bits) >= needed:
+            break
+        max_bits = len(names) * ref_size[0] * ref_size[1] * 3
+        for px in _get_pixels(img):
             for ch in range(3):
-                bits += str(px[ch] & 1)
+                bits.append("1" if (px[ch] & 1) else "0")
+                n = len(bits)
+                if needed is None and n == 32:
+                    declared = int("".join(bits), 2)
+                    if declared == 0:
+                        return b""
+                    needed = 32 + declared * 8
+                    if needed > max_bits:
+                        return b""  # truncated / corrupted
+                if needed is not None and n == needed:
+                    return _bits_to_bytes("".join(bits[32:needed]))
 
-    if len(bits) < 32:
-        return b""
-    declared = int(bits[:32], 2)
-    if declared == 0:
-        return b""
-    needed = 32 + declared * 8
-    if needed > len(bits):
-        return b""  # truncated / corrupted
-    return _bits_to_bytes(bits[32:needed])
+    return b""
 
 
 # ---------------------------------------------------------------------------
@@ -513,12 +538,12 @@ def wav_encode(data: bytes, cover_wav: bytes) -> bytes:
             f"only 16-bit signed PCM WAV supported (sampwidth=2), got sampwidth={sampwidth}"
         )
     capacity = wav_capacity(nframes, nchannels)
-    payload = _length_prefix(data)
-    if len(payload) > capacity:
+    if len(data) > capacity:
         raise ValueError(
-            f"cover too small: need {len(payload)} bytes of LSB capacity, "
+            f"cover too small: need {len(data)} bytes of LSB capacity, "
             f"have {capacity}"
         )
+    payload = _length_prefix(data)
     framerate = w.getframerate()
     frames = bytearray(w.readframes(nframes))
     w.close()
@@ -614,7 +639,7 @@ def _analyze_img(png_bytes) -> dict:
     img.load()
     if img.mode not in ("RGB", "RGBA"):
         img = img.convert("RGB")
-    pixels = list(img.getdata())
+    pixels = list(_get_pixels(img))
 
     total_channels = 0
     ones = 0
@@ -795,7 +820,7 @@ def _analyze_frames(stego_frames: dict) -> dict:
                 f"expected {ref_size}"
             )
         frame_count += 1
-        for px in img.getdata():
+        for px in _get_pixels(img):
             for ch in range(3):
                 b = px[ch] & 1
                 bits += str(b)

@@ -9,7 +9,7 @@ import random
 
 import pytest
 
-from steg import img_capacity, img_encode, img_decode, hide, reveal, hide_img, reveal_img
+from steg import _get_pixels, img_capacity, img_encode, img_decode, hide, reveal, hide_img, reveal_img
 
 
 # ---------------------------------------------------------------------------
@@ -72,14 +72,15 @@ def test_img_round_trip_basic():
 
 
 def test_img_round_trip_rgb_at_capacity_edge():
-    # payload exactly fills capacity
+    # payload exactly fills reported capacity; capacity + 1 must raise ValueError
     w = h = 50
     cover = _make_png_bytes(w, h)
     cap = img_capacity(w, h)
-    payload = bytes(range(cap % 256)) * (cap // 256) + bytes(cap % 256)
-    payload = payload[:cap]
+    payload = bytes((i % 256) for i in range(cap))
     stego = img_encode(payload, cover)
     assert img_decode(stego) == payload
+    with pytest.raises(ValueError, match="cover too small"):
+        img_encode(payload + b"\x00", cover)
 
 
 def test_img_cover_too_small_raises():
@@ -96,8 +97,8 @@ def test_img_rgba_preserves_alpha():
     assert img_decode(stego) == b"payload bytes here"
     # verify alpha channel bits are unchanged
     from PIL import Image
-    a_orig = list(Image.open(io.BytesIO(cover)).getdata())
-    a_steg = list(Image.open(io.BytesIO(stego)).getdata())
+    a_orig = list(_get_pixels(Image.open(io.BytesIO(cover))))
+    a_steg = list(_get_pixels(Image.open(io.BytesIO(stego))))
     assert [px[3] for px in a_orig] == [px[3] for px in a_steg]
 
 
@@ -113,8 +114,8 @@ def test_img_stego_looks_like_cover_channel_bytes_preserved():
     from PIL import Image
     cover = _make_png_bytes(40, 40, fill=(64, 128, 192))
     stego = img_encode(b"some really real payload bytes", cover)
-    c = list(Image.open(io.BytesIO(cover)).getdata())
-    s = list(Image.open(io.BytesIO(stego)).getdata())
+    c = list(_get_pixels(Image.open(io.BytesIO(cover))))
+    s = list(_get_pixels(Image.open(io.BytesIO(stego))))
     assert len(c) == len(s)
     for cpx, spx in zip(c, s):
         for ch in range(3):
@@ -150,7 +151,7 @@ def test_img_truncated_returns_empty():
     stego = img_encode(b"a long enough payload here", cover)
     img = Image.open(io.BytesIO(stego))
     img.load()
-    pixels = list(img.getdata())
+    pixels = list(_get_pixels(img))
     cut = len(pixels) // 2
     # zero out LSBs of the first half — destroys the length header
     truncated = [
@@ -374,6 +375,30 @@ def test_cli_detect_img_on_plain_png_exits_2():
             f.write(_make_png_bytes(64, 64))
         rc, out, err = _run_cli_img(["detect", "-m", "img", "-i", cover_path])
         assert rc == 2
+
+
+def test_img_decode_handles_oversized_declared_length_early():
+    """A corrupted length header claiming > capacity returns b'' immediately."""
+    from PIL import Image
+    import struct
+    cover = _make_png_bytes(8, 8)
+    img = Image.open(io.BytesIO(cover))
+    # Write 0xFFFFFFFF into the first 32 RGB LSBs
+    hdr_bits = "".join(f"{b:08b}" for b in struct.pack(">I", 0xFFFFFFFF))
+    pixels = list(_get_pixels(img))
+    idx = 0
+    out = []
+    for px in pixels:
+        ch = list(px)
+        for c in range(3):
+            if idx < len(hdr_bits):
+                ch[c] = (ch[c] & 0xFE) | (1 if hdr_bits[idx] == "1" else 0)
+                idx += 1
+        out.append(tuple(ch))
+    img.putdata(out)
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    assert img_decode(buf.getvalue()) == b""
 
 
 

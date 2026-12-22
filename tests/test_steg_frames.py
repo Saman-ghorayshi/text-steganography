@@ -12,6 +12,7 @@ import tempfile
 import pytest
 
 from steg import (
+    _get_pixels,
     frames_capacity,
     frames_encode, frames_decode,
     img_capacity,
@@ -116,13 +117,13 @@ def test_frames_capacity_edge_round_trip():
     with tempfile.TemporaryDirectory() as tmp:
         d = _make_frames_dir(tmp, 2, 64, 64)
         cap = frames_capacity(d)
-        # cap includes space for the 4-byte length prefix; data bytes = cap - 4
-        n = cap - 4
-        payload = bytes(range(256)) * (n // 256) + bytes(n % 256)
-        payload = payload[:n]
+        # frames_capacity already subtracts the 4-byte length header
+        payload = bytes((i % 256) for i in range(cap))
         result = frames_encode(payload, d)
         decoded = frames_decode({name: data for name, data in result})
         assert decoded == payload
+        with pytest.raises(ValueError, match="cover too small"):
+            frames_encode(payload + b"\x00", d)
 
 
 def test_frames_cover_too_small_raises():
@@ -174,15 +175,15 @@ def test_frames_only_lsb_changes():
     with tempfile.TemporaryDirectory() as tmp:
         d = _make_frames_dir(tmp, 2, 32, 32)
         # read original cover pixels for comparison
-        cover_pixels = list(Image.open(
+        cover_pixels = list(_get_pixels(Image.open(
             io.BytesIO(_make_png_bytes(32, 32, fill=0)
-        )).getdata())
+        ))))
         payload = b"some payload bytes here for real"
         result = frames_encode(payload, d)
         for fname, data in result:
             img = Image.open(io.BytesIO(data))
             img.load()
-            for cpx, spx in zip(cover_pixels, img.getdata()):
+            for cpx, spx in zip(cover_pixels, _get_pixels(img)):
                 for ch in range(3):
                     assert cpx[ch] >> 1 == spx[ch] >> 1, (
                         f"non-LSB bits changed: {cpx[ch]} -> {spx[ch]}"
@@ -391,3 +392,19 @@ def test_cli_detect_frames_on_plain_exits_2():
         d = _make_frames_dir(tmp, 2, 32, 32, fill=0)
         rc, _, _ = _run_cli_frames(["detect", "-m", "frames", "-i", d])
         assert rc == 2
+
+
+def test_frames_natural_numeric_sort_unpadded():
+    """frame2.png must sort before frame10.png on both encode and decode."""
+    with tempfile.TemporaryDirectory() as tmp:
+        d = os.path.join(tmp, "unpadded")
+        os.makedirs(d)
+        for i in range(1, 12):
+            with open(os.path.join(d, f"frame{i}.png"), "wb") as f:
+                f.write(_make_png_bytes(8, 8))
+        # Payload large enough to span past frame10 (8*8*3//8 = 24 bytes/frame)
+        payload = bytes((i % 256) for i in range(24 * 10))
+        result = frames_encode(payload, d)
+        names = [name for name, _ in result]
+        assert names.index("frame2.png") < names.index("frame10.png")
+        assert frames_decode({name: data for name, data in result}) == payload

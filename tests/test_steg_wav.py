@@ -108,13 +108,12 @@ def test_wav_round_trip_empty_payload():
 
 
 def test_wav_capacity_edge_round_trip():
-    # 4-byte length prefix sits inside; data of cap-4 bytes exactly fits
+    # wav_capacity already subtracts the 4-byte length header
     nframes = 2000
     nchannels = 1
     cover = _make_wav_bytes(nframes, nchannels)
     cap = wav_capacity(nframes, nchannels)
-    n = cap - 4
-    payload = bytes((i % 256) for i in range(n))
+    payload = bytes((i % 256) for i in range(cap))
     stego = wav_encode(payload, cover)
     assert wav_decode(stego) == payload
     # one byte over capacity must raise politely, not silently corrupt
