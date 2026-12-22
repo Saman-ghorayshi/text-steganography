@@ -2,7 +2,9 @@
 
 Hide secret messages inside plain text, images, audio, or video frames using five steganography methods, with password-based encryption. The hidden bytes are AES-encrypted before encoding, so even if an attacker detects the payload, they cannot read the message without the password.
 
-Live demo: https://username.github.io/text-steganography/
+Live demo: https://saman-ghorayshi.github.io/text-steganography/
+
+![text-steganography browser demo](docs/demo-screenshot.png)
 
 A self-contained browser demo (single HTML file, no dependencies, no backend) implements the same encryption and steganography in JavaScript using the Web Crypto API. Open the demo, hide a message in some cover text, send the result, and the recipient can extract it with the password.
 
@@ -287,21 +289,24 @@ The test suite includes round-trip tests, fuzz tests (random byte payloads acros
 - **Audio method writes only the LSB of 16-bit signed PCM samples.** Only a single bit per sample is available. Higher-bit-plane writes would change sample values more (and be audible); multi-format support (8-bit, 24/32-bit float) is left for the format-extension commit named in the project plans.
 - **Audio method refuses non-WAV output** (MP3, AAC, OGG, etc.) because lossy re-encode destroys the sample-level LSB payload. Converting a stego WAV to MP3 and back destroys the message silently. Even some lossless formats (FLAC, ALAC) can re-pack samples in ways that break the bit-for-bit round-trip — only uncompressed PCM WAV is guaranteed.
 - **Audio steganalysis here is the same length-header sanity check.** The `suspicious` flag on `detect -m wav` is intentionally simple; a real chi-square steganalyzer for audio LSB is in the same polish follow-up as the image detector.
-- **Browser demo uses AES-GCM, not Fernet.** Fernet is Python-specific and has no JavaScript equivalent. The browser demo uses Web Crypto's AES-256-GCM with the same SHA-256 key derivation. Encoded text from the Python tool cannot be decoded by the browser demo and vice versa, but the same password works on both sides of each tool.
+- **Browser demo is wire-compatible with the Python CLI (Fernet).** Both `steg.py` and `docs/index.html` use Fernet (AES-128-CBC + HMAC-SHA256) with SHA-256 key derivation via Web Crypto, so text encoded in either tool decodes cleanly in the other.
 
 ## Project layout
 
 ```
 steg.py                tool and library (encryption + steganography, CLI, hide/reveal wrappers)
 tests/test_steg.py     text-method test suite (whitespace, zero-width)
-tests/test_steg_img.py image-method test suite (PNG LSB, CLI, detect)
-tests/test_steg_wav.py audio-method test suite (WAV 16-bit PCM LSB, CLI, detect)
-docs/                  teaching pages + live demo (GitHub Pages)
-  index.html           landing + demo tabs
-  whitespace.html      how the whitespace method works
-  zero-width.html      how the zero-width method works
-  lsb-image.html       how the image LSB method works
-  style.css            shared demo/site styling
+tests/test_steg_img.py    image-method test suite (PNG LSB, CLI, detect)
+tests/test_steg_wav.py    audio-method test suite (WAV 16-bit PCM LSB, CLI, detect)
+tests/test_steg_frames.py frames-method test suite (PNG sequence LSB, CLI, detect)
+docs/                     teaching pages + live demo (GitHub Pages)
+  index.html              landing + demo tabs (Fernet-compatible Web Crypto)
+  whitespace.html         how the whitespace method works
+  zero-width.html         how the zero-width method works
+  lsb-image.html          how the image LSB method works
+  wav-lsb.html            how the WAV LSB method works
+  frames-png-sequence.html how the PNG frame sequence method works
+  style.css               shared demo/site styling
 requirements.txt       cryptography, Pillow
 README.md
 LICENSE
