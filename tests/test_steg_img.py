@@ -72,14 +72,15 @@ def test_img_round_trip_basic():
 
 
 def test_img_round_trip_rgb_at_capacity_edge():
-    # payload exactly fills capacity
+    # payload exactly fills reported capacity; capacity + 1 must raise ValueError
     w = h = 50
     cover = _make_png_bytes(w, h)
     cap = img_capacity(w, h)
-    payload = bytes(range(cap % 256)) * (cap // 256) + bytes(cap % 256)
-    payload = payload[:cap]
+    payload = bytes((i % 256) for i in range(cap))
     stego = img_encode(payload, cover)
     assert img_decode(stego) == payload
+    with pytest.raises(ValueError, match="cover too small"):
+        img_encode(payload + b"\x00", cover)
 
 
 def test_img_cover_too_small_raises():

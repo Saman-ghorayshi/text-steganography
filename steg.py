@@ -234,11 +234,11 @@ def img_encode(data: bytes, cover_png: bytes) -> bytes:
     has_alpha = img.mode == "RGBA"
     width, height = img.size
     capacity = (width * height * 3) // 8 - 4
-    payload = _length_prefix(data)
-    if len(payload) > capacity:
+    if len(data) > capacity:
         raise ValueError(
-            f"cover too small: need {len(payload)} bytes of LSB capacity, have {capacity}"
+            f"cover too small: need {len(data)} bytes of LSB capacity, have {capacity}"
         )
+    payload = _length_prefix(data)
     bits = _bytes_to_bits(payload)
 
     out = []
@@ -364,12 +364,12 @@ def frames_encode(data: bytes, cover_dir: str):
     import io as _io
 
     capacity = len(frames) * (w * h * 3) // 8 - 4
-    payload = _length_prefix(data)
-    if len(payload) > capacity:
+    if len(data) > capacity:
         raise ValueError(
-            f"cover too small: need {len(payload)} bytes across {len(frames)} "
+            f"cover too small: need {len(data)} bytes across {len(frames)} "
             f"frames, have {capacity}"
         )
+    payload = _length_prefix(data)
     bits = _bytes_to_bits(payload)
 
     # Walk frames in order, writing payload bits into RGB LSBs.
@@ -513,12 +513,12 @@ def wav_encode(data: bytes, cover_wav: bytes) -> bytes:
             f"only 16-bit signed PCM WAV supported (sampwidth=2), got sampwidth={sampwidth}"
         )
     capacity = wav_capacity(nframes, nchannels)
-    payload = _length_prefix(data)
-    if len(payload) > capacity:
+    if len(data) > capacity:
         raise ValueError(
-            f"cover too small: need {len(payload)} bytes of LSB capacity, "
+            f"cover too small: need {len(data)} bytes of LSB capacity, "
             f"have {capacity}"
         )
+    payload = _length_prefix(data)
     framerate = w.getframerate()
     frames = bytearray(w.readframes(nframes))
     w.close()

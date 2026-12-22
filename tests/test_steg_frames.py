@@ -116,13 +116,13 @@ def test_frames_capacity_edge_round_trip():
     with tempfile.TemporaryDirectory() as tmp:
         d = _make_frames_dir(tmp, 2, 64, 64)
         cap = frames_capacity(d)
-        # cap includes space for the 4-byte length prefix; data bytes = cap - 4
-        n = cap - 4
-        payload = bytes(range(256)) * (n // 256) + bytes(n % 256)
-        payload = payload[:n]
+        # frames_capacity already subtracts the 4-byte length header
+        payload = bytes((i % 256) for i in range(cap))
         result = frames_encode(payload, d)
         decoded = frames_decode({name: data for name, data in result})
         assert decoded == payload
+        with pytest.raises(ValueError, match="cover too small"):
+            frames_encode(payload + b"\x00", d)
 
 
 def test_frames_cover_too_small_raises():
