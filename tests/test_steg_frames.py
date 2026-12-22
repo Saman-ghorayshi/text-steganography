@@ -391,3 +391,19 @@ def test_cli_detect_frames_on_plain_exits_2():
         d = _make_frames_dir(tmp, 2, 32, 32, fill=0)
         rc, _, _ = _run_cli_frames(["detect", "-m", "frames", "-i", d])
         assert rc == 2
+
+
+def test_frames_natural_numeric_sort_unpadded():
+    """frame2.png must sort before frame10.png on both encode and decode."""
+    with tempfile.TemporaryDirectory() as tmp:
+        d = os.path.join(tmp, "unpadded")
+        os.makedirs(d)
+        for i in range(1, 12):
+            with open(os.path.join(d, f"frame{i}.png"), "wb") as f:
+                f.write(_make_png_bytes(8, 8))
+        # Payload large enough to span past frame10 (8*8*3//8 = 24 bytes/frame)
+        payload = bytes((i % 256) for i in range(24 * 10))
+        result = frames_encode(payload, d)
+        names = [name for name, _ in result]
+        assert names.index("frame2.png") < names.index("frame10.png")
+        assert frames_decode({name: data for name, data in result}) == payload

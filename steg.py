@@ -278,20 +278,27 @@ def img_decode(stego_png: bytes) -> bytes:
     img.load()
     if img.mode not in ("RGB", "RGBA"):
         img = img.convert("RGB")
-    pixels = list(img.getdata())
-
-    bits = ""
-    for px in pixels:
-        for ch in range(3):
-            bits += str(px[ch] & 1)
-
-    if len(bits) < 32:
+    width, height = img.size
+    max_bits = width * height * 3
+    if max_bits < 32:
         return b""
-    declared = int(bits[:32], 2)
-    needed = 32 + declared * 8
-    if needed > len(bits):
-        return b""  # truncated / corrupted
-    return _bits_to_bytes(bits[32:needed])
+
+    bits = []
+    needed = None
+    for px in img.getdata():
+        for ch in range(3):
+            bits.append("1" if (px[ch] & 1) else "0")
+            n = len(bits)
+            if needed is None and n == 32:
+                declared = int("".join(bits), 2)
+                if declared == 0:
+                    return b""
+                needed = 32 + declared * 8
+                if needed > max_bits:
+                    return b""  # truncated / corrupted
+            if needed is not None and n == needed:
+                return _bits_to_bytes("".join(bits[32:needed]))
+    return b""
 
 
 # ---------------------------------------------------------------------------# Method: frames (PNG sequence LSB)
@@ -306,6 +313,13 @@ def img_decode(stego_png: bytes) -> bytes:
 
 import glob as _glob
 import os as _os
+import re as _re
+
+
+def _natural_sort_key(path_or_name: str):
+    """Sort frame2.png before frame10.png instead of lexicographic order."""
+    base = _os.path.basename(path_or_name)
+    return [int(part) if part.isdigit() else part.lower() for part in _re.split(r"(\d+)", base)]
 
 
 def _load_frame_dir(cover_dir):
@@ -316,7 +330,7 @@ def _load_frame_dir(cover_dir):
     if not _os.path.isdir(cover_dir):
         raise ValueError(f"cover dir is not a directory: {cover_dir!r}")
     pattern = _os.path.join(cover_dir, "frame*.png")
-    paths = sorted(_glob.glob(pattern))
+    paths = sorted(_glob.glob(pattern), key=_natural_sort_key)
     if not paths:
         raise ValueError(f"no PNG files matching frame*.png in {cover_dir!r}")
     Image = _require_pil()
@@ -407,12 +421,13 @@ def frames_decode(stego_frames: dict) -> bytes:
     if not isinstance(stego_frames, dict):
         raise TypeError("stego_frames must be a dict {filename: bytes}")
 
-    # Sort filenames to match encode order
-    names = sorted(stego_frames)
+    # Sort filenames naturally to match encode order (frame2 before frame10)
+    names = sorted(stego_frames, key=_natural_sort_key)
     if not names:
         return b""
 
-    bits = ""
+    bits = []
+    needed = None
     ref_size = None
     for name in names:
         data = stego_frames[name]
@@ -432,19 +447,24 @@ def frames_decode(stego_frames: dict) -> bytes:
                 f"frames must have uniform dimensions: {name} is {img.size}, "
                 f"expected {ref_size}"
             )
+        if needed is not None and len(bits) >= needed:
+            break
+        max_bits = len(names) * ref_size[0] * ref_size[1] * 3
         for px in img.getdata():
             for ch in range(3):
-                bits += str(px[ch] & 1)
+                bits.append("1" if (px[ch] & 1) else "0")
+                n = len(bits)
+                if needed is None and n == 32:
+                    declared = int("".join(bits), 2)
+                    if declared == 0:
+                        return b""
+                    needed = 32 + declared * 8
+                    if needed > max_bits:
+                        return b""  # truncated / corrupted
+                if needed is not None and n == needed:
+                    return _bits_to_bytes("".join(bits[32:needed]))
 
-    if len(bits) < 32:
-        return b""
-    declared = int(bits[:32], 2)
-    if declared == 0:
-        return b""
-    needed = 32 + declared * 8
-    if needed > len(bits):
-        return b""  # truncated / corrupted
-    return _bits_to_bytes(bits[32:needed])
+    return b""
 
 
 # ---------------------------------------------------------------------------

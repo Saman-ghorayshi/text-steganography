@@ -377,4 +377,28 @@ def test_cli_detect_img_on_plain_png_exits_2():
         assert rc == 2
 
 
+def test_img_decode_handles_oversized_declared_length_early():
+    """A corrupted length header claiming > capacity returns b'' immediately."""
+    from PIL import Image
+    import struct
+    cover = _make_png_bytes(8, 8)
+    img = Image.open(io.BytesIO(cover))
+    # Write 0xFFFFFFFF into the first 32 RGB LSBs
+    hdr_bits = "".join(f"{b:08b}" for b in struct.pack(">I", 0xFFFFFFFF))
+    pixels = list(img.getdata())
+    idx = 0
+    out = []
+    for px in pixels:
+        ch = list(px)
+        for c in range(3):
+            if idx < len(hdr_bits):
+                ch[c] = (ch[c] & 0xFE) | (1 if hdr_bits[idx] == "1" else 0)
+                idx += 1
+        out.append(tuple(ch))
+    img.putdata(out)
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    assert img_decode(buf.getvalue()) == b""
+
+
 
