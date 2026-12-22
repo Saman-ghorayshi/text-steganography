@@ -230,7 +230,7 @@ def img_encode(data: bytes, cover_png: bytes) -> bytes:
     # Convert to whatever mode it's in; we keep mode but operate on RGB(A) list
     if img.mode not in ("RGB", "RGBA"):
         img = img.convert("RGB")
-    pixels = list(img.getdata())
+    pixels = list(_get_pixels(img))
     has_alpha = img.mode == "RGBA"
     width, height = img.size
     capacity = (width * height * 3) // 8 - 4
@@ -285,7 +285,7 @@ def img_decode(stego_png: bytes) -> bytes:
 
     bits = []
     needed = None
-    for px in img.getdata():
+    for px in _get_pixels(img):
         for ch in range(3):
             bits.append("1" if (px[ch] & 1) else "0")
             n = len(bits)
@@ -314,6 +314,11 @@ def img_decode(stego_png: bytes) -> bytes:
 import glob as _glob
 import os as _os
 import re as _re
+
+
+def _get_pixels(img):
+    """Return pixel sequence using Pillow 12+'s get_flattened_data() with fallback."""
+    return getattr(img, "get_flattened_data", img.getdata)()
 
 
 def _natural_sort_key(path_or_name: str):
@@ -391,7 +396,7 @@ def frames_encode(data: bytes, cover_dir: str):
     bit_idx = 0
     result = []
     for fname, img in frames:
-        pixels = list(img.getdata())
+        pixels = list(_get_pixels(img))
         has_alpha = img.mode == "RGBA"
         out = []
         for px in pixels:
@@ -450,7 +455,7 @@ def frames_decode(stego_frames: dict) -> bytes:
         if needed is not None and len(bits) >= needed:
             break
         max_bits = len(names) * ref_size[0] * ref_size[1] * 3
-        for px in img.getdata():
+        for px in _get_pixels(img):
             for ch in range(3):
                 bits.append("1" if (px[ch] & 1) else "0")
                 n = len(bits)
@@ -634,7 +639,7 @@ def _analyze_img(png_bytes) -> dict:
     img.load()
     if img.mode not in ("RGB", "RGBA"):
         img = img.convert("RGB")
-    pixels = list(img.getdata())
+    pixels = list(_get_pixels(img))
 
     total_channels = 0
     ones = 0
@@ -815,7 +820,7 @@ def _analyze_frames(stego_frames: dict) -> dict:
                 f"expected {ref_size}"
             )
         frame_count += 1
-        for px in img.getdata():
+        for px in _get_pixels(img):
             for ch in range(3):
                 b = px[ch] & 1
                 bits += str(b)

@@ -9,7 +9,7 @@ import random
 
 import pytest
 
-from steg import img_capacity, img_encode, img_decode, hide, reveal, hide_img, reveal_img
+from steg import _get_pixels, img_capacity, img_encode, img_decode, hide, reveal, hide_img, reveal_img
 
 
 # ---------------------------------------------------------------------------
@@ -97,8 +97,8 @@ def test_img_rgba_preserves_alpha():
     assert img_decode(stego) == b"payload bytes here"
     # verify alpha channel bits are unchanged
     from PIL import Image
-    a_orig = list(Image.open(io.BytesIO(cover)).getdata())
-    a_steg = list(Image.open(io.BytesIO(stego)).getdata())
+    a_orig = list(_get_pixels(Image.open(io.BytesIO(cover))))
+    a_steg = list(_get_pixels(Image.open(io.BytesIO(stego))))
     assert [px[3] for px in a_orig] == [px[3] for px in a_steg]
 
 
@@ -114,8 +114,8 @@ def test_img_stego_looks_like_cover_channel_bytes_preserved():
     from PIL import Image
     cover = _make_png_bytes(40, 40, fill=(64, 128, 192))
     stego = img_encode(b"some really real payload bytes", cover)
-    c = list(Image.open(io.BytesIO(cover)).getdata())
-    s = list(Image.open(io.BytesIO(stego)).getdata())
+    c = list(_get_pixels(Image.open(io.BytesIO(cover))))
+    s = list(_get_pixels(Image.open(io.BytesIO(stego))))
     assert len(c) == len(s)
     for cpx, spx in zip(c, s):
         for ch in range(3):
@@ -151,7 +151,7 @@ def test_img_truncated_returns_empty():
     stego = img_encode(b"a long enough payload here", cover)
     img = Image.open(io.BytesIO(stego))
     img.load()
-    pixels = list(img.getdata())
+    pixels = list(_get_pixels(img))
     cut = len(pixels) // 2
     # zero out LSBs of the first half — destroys the length header
     truncated = [
@@ -385,7 +385,7 @@ def test_img_decode_handles_oversized_declared_length_early():
     img = Image.open(io.BytesIO(cover))
     # Write 0xFFFFFFFF into the first 32 RGB LSBs
     hdr_bits = "".join(f"{b:08b}" for b in struct.pack(">I", 0xFFFFFFFF))
-    pixels = list(img.getdata())
+    pixels = list(_get_pixels(img))
     idx = 0
     out = []
     for px in pixels:

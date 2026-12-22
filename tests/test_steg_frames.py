@@ -12,6 +12,7 @@ import tempfile
 import pytest
 
 from steg import (
+    _get_pixels,
     frames_capacity,
     frames_encode, frames_decode,
     img_capacity,
@@ -174,15 +175,15 @@ def test_frames_only_lsb_changes():
     with tempfile.TemporaryDirectory() as tmp:
         d = _make_frames_dir(tmp, 2, 32, 32)
         # read original cover pixels for comparison
-        cover_pixels = list(Image.open(
+        cover_pixels = list(_get_pixels(Image.open(
             io.BytesIO(_make_png_bytes(32, 32, fill=0)
-        )).getdata())
+        ))))
         payload = b"some payload bytes here for real"
         result = frames_encode(payload, d)
         for fname, data in result:
             img = Image.open(io.BytesIO(data))
             img.load()
-            for cpx, spx in zip(cover_pixels, img.getdata()):
+            for cpx, spx in zip(cover_pixels, _get_pixels(img)):
                 for ch in range(3):
                     assert cpx[ch] >> 1 == spx[ch] >> 1, (
                         f"non-LSB bits changed: {cpx[ch]} -> {spx[ch]}"
