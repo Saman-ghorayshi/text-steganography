@@ -1,10 +1,33 @@
 # text-steganography
 
-Hide secret messages inside plain text, images, audio, or video frames using five steganography methods, with password-based encryption. The hidden bytes are AES-encrypted before encoding, so even if an attacker detects the payload, they cannot read the message without the password.
+<p align="left">
+  <a href="https://saman-ghorayshi.github.io/text-steganography/"><img alt="Live Demo" src="https://img.shields.io/badge/demo-live%20(zero%20backend)-3fb97a"></a>
+  <img alt="Python" src="https://img.shields.io/badge/Python-3.11%2B-3776ab">
+  <img alt="Crypto" src="https://img.shields.io/badge/crypto-Fernet%20(AES--128--CBC%20%2B%20HMAC)-2b6cb0">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-142%20pytest-2ea44f">
+</p>
 
-Live demo: https://saman-ghorayshi.github.io/text-steganography/
+Hide secret messages inside plain text, images, audio, or video frames using five steganography methods, with password-based encryption. The hidden bytes are encrypted before encoding, so even if an attacker detects the payload, they cannot read the message without the password.
+
+[Live Browser Demo](https://saman-ghorayshi.github.io/text-steganography/) · **Zero backend, Web Crypto API**
 
 ![text-steganography browser demo](docs/demo-screenshot.png)
+
+```mermaid
+flowchart LR
+    M["Secret Message + Password"] --> ENC["Fernet Encrypt<br/>(AES-128-CBC + HMAC-SHA256)"]
+    ENC --> HDR["4-Byte Big-Endian<br/>Length Prefix"]
+    HDR --> EMB["5 Embed Modes<br/>ZW Unicode · SNOW · PNG LSB · WAV LSB · Frames"]
+    EMB --> OUT["Carrier Output<br/>(+ steganalysis detect mode)"]
+```
+
+| Mode | Carrier | Capacity | Lossy-safe? |
+|---|---|---|---|
+| `zw` | Plain text (`U+200B`/`U+200C`) | 1 bit / invisible char | No (stripped by sanitizers) |
+| `ws` | Plain text trailing space/tab | 1 bit / line | No (trimmed by formatters) |
+| `img` | Lossless PNG RGB LSB | `W × H × 3 / 8 − 4` bytes | Refuses JPEG/WebP output |
+| `wav` | 16-bit signed PCM WAV LSB | `frames × ch / 8 − 4` bytes | Refuses MP3/AAC/OGG output |
+| `frames` | Uniform PNG sequence | `N × W × H × 3 / 8 − 4` bytes | Lossless frames only |
 
 A self-contained browser demo (single HTML file, no dependencies, no backend) implements the same encryption and steganography in JavaScript using the Web Crypto API. Open the demo, hide a message in some cover text, send the result, and the recipient can extract it with the password.
 
