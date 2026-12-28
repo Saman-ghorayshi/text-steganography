@@ -514,8 +514,18 @@ document.querySelectorAll(".tab").forEach(btn => {
 });
 
 // ---------- encode ----------
+function hideEncFallbackBtn() {
+  const b = document.getElementById("enc-switch-ws");
+  if (b) b.remove();
+}
 document.getElementById("enc-btn").addEventListener("click", async () => {
   clearStatus("enc-status");
+  hideEncFallbackBtn();
+  document.getElementById("enc-output").value = "";
+  const xBox = document.getElementById("xray-box");
+  if (xBox) xBox.classList.remove("show");
+  const xPills = document.getElementById("xray-pills");
+  if (xPills) xPills.innerHTML = "";
   const cover = document.getElementById("enc-cover").value;
   const secret = document.getElementById("enc-secret").value;
   const password = document.getElementById("enc-password").value;
@@ -529,12 +539,34 @@ document.getElementById("enc-btn").addEventListener("click", async () => {
     document.getElementById("enc-output").value = stego;
     setStatus("enc-status", `encoded ${secret.length} chars of secret into ${stego.length} chars of cover with ${method === "zw" ? "invisible" : "trailing"} payload`, "success");
   } catch (e) {
-    setStatus("enc-status", "error: " + e.message, "error");
+    document.getElementById("enc-output").value = "";
+    if (method === "zw" && /already contains payload zero-width chars/i.test(e.message) && /[\u0600-\u06FF]\u200C[\u0600-\u06FF]/.test(cover)) {
+      setStatus("enc-status", "error: cover text contains natural Persian/Arabic ZWNJ (U+200C) half-spaces, which collide with zero-width bit 1. Switch to Whitespace mode to keep Persian formatting untouched.", "error");
+      const sw = document.createElement("button");
+      sw.type = "button";
+      sw.id = "enc-switch-ws";
+      sw.className = "btn btn-teal";
+      sw.style.marginTop = "8px";
+      sw.textContent = "Use Whitespace Method & Encode";
+      sw.addEventListener("click", () => {
+        document.getElementById("enc-method").value = "ws";
+        hideEncFallbackBtn();
+        document.getElementById("enc-btn").click();
+      });
+      document.getElementById("enc-status").insertAdjacentElement("afterend", sw);
+    } else {
+      setStatus("enc-status", "error: " + e.message, "error");
+    }
   }
 });
 document.getElementById("enc-clear").addEventListener("click", () => {
   ["enc-cover", "enc-secret", "enc-password", "enc-output"].forEach(id => document.getElementById(id).value = "");
   clearStatus("enc-status");
+  hideEncFallbackBtn();
+  const xBox = document.getElementById("xray-box");
+  if (xBox) xBox.classList.remove("show");
+  const xPills = document.getElementById("xray-pills");
+  if (xPills) xPills.innerHTML = "";
 });
 document.getElementById("enc-copy").addEventListener("click", () => {
   const out = document.getElementById("enc-output");
@@ -549,6 +581,7 @@ document.getElementById("enc-copy").addEventListener("click", () => {
 // ---------- decode ----------
 document.getElementById("dec-btn").addEventListener("click", async () => {
   clearStatus("dec-status");
+  document.getElementById("dec-output").value = "";
   const text = document.getElementById("dec-input").value;
   const password = document.getElementById("dec-password").value;
   const method = document.getElementById("dec-method").value;
@@ -556,6 +589,7 @@ document.getElementById("dec-btn").addEventListener("click", async () => {
   if (!password) { setStatus("dec-status", "enter the password", "error"); return; }
   const ct = method === "zw" ? zwDecode(text) : wsDecode(text);
   if (!ct) {
+    document.getElementById("dec-output").value = "";
     setStatus("dec-status", "no hidden message found - is the method correct?", "error");
     return;
   }
@@ -564,6 +598,7 @@ document.getElementById("dec-btn").addEventListener("click", async () => {
     document.getElementById("dec-output").value = new TextDecoder().decode(plain);
     setStatus("dec-status", `extracted ${plain.length} bytes`, "success");
   } catch (e) {
+    document.getElementById("dec-output").value = "";
     setStatus("dec-status", "decryption failed - wrong password or corrupted payload", "error");
   }
 });
@@ -592,25 +627,33 @@ document.getElementById("det-btn").addEventListener("click", () => {
   }
 
   let lines = [];
+  let naturalPersianInfo = "";
   if (zwCount > 0) {
-    const bytes = Math.floor(zwCount / 8);
-    const declaredLen = zwCount >= 32 ? parseInt(
-      Array.from(text, ch => ch === ZWS ? "0" : ch === ZWNJ ? "1" : "")
-        .join("").substr(0, 32), 2
-    ) : 0;
-    if (declaredLen > 0 && declaredLen * 8 <= zwCount - 32) {
-      lines.push(`zero-width: found ${zwCount} invisible chars - ${bytes} bytes encoded, declared ${declaredLen} bytes payload (length header readable without password)`);
+    const zwspCount = Array.from(text).filter(ch => ch === ZWS).length;
+    const zwnjMatches = text.match(/\u200C/g) || [];
+    const persianZwnj = text.match(/[\u0600-\u06FF]\u200C[\u0600-\u06FF]/g) || [];
+    if (zwspCount === 0 && zwnjMatches.length > 0 && persianZwnj.length === zwnjMatches.length && !zwDecode(text)) {
+      naturalPersianInfo = `zero-width: no hidden payload (found ${zwnjMatches.length} natural Persian/Arabic ZWNJ joiners)`;
     } else {
-      lines.push(`zero-width: found ${zwCount} invisible chars - ${bytes} bytes encoded (length header looks corrupted)`);
+      const bytes = Math.floor(zwCount / 8);
+      const declaredLen = zwCount >= 32 ? parseInt(
+        Array.from(text, ch => ch === ZWS ? "0" : ch === ZWNJ ? "1" : "")
+          .join("").substr(0, 32), 2
+      ) : 0;
+      if (declaredLen > 0 && declaredLen * 8 <= zwCount - 32) {
+        lines.push(`zero-width: found ${zwCount} invisible chars - ${bytes} bytes encoded, declared ${declaredLen} bytes payload (length header readable without password)`);
+      } else {
+        lines.push(`zero-width: found ${zwCount} invisible chars - ${bytes} bytes encoded (length header looks corrupted)`);
+      }
     }
   }
   if (trailingTabLines > 0) {
     lines.push(`whitespace: found trailing tabs on ${trailingTabLines} lines - ${trailingSpaceBitCount} bits encoded - strong indicator of a hidden payload`);
   }
   if (lines.length === 0) {
-    setStatus("det-status", "no hidden payload found", "info");
+    setStatus("det-status", naturalPersianInfo || "no hidden payload found", "info");
   } else {
-    setStatus("det-status", lines.join("\n"), "error");
+    setStatus("det-status", (naturalPersianInfo ? [naturalPersianInfo, ...lines] : lines).join("\n"), "error");
   }
 });
 
