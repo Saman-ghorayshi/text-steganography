@@ -1,251 +1,254 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>text-steganography — Archival Cipher Desk</title>
+<title>text-steganography — Cipher Lab &amp; Steganography Workbench</title>
+<script src="theme.js">
+// ---------- X-Ray & 1-click workflow helpers ----------
+function renderXray(stego, method) {
+  const box = document.getElementById("xray-box");
+  const pills = document.getElementById("xray-pills");
+  const stats = document.getElementById("xray-stats");
+  if (!stego) { box.classList.remove("show"); return; }
+  const items = [];
+  if (method === "zw") {
+    for (const ch of stego) {
+      if (ch === ZWS) items.push(["xp-0", "ZWSP(0)"]);
+      else if (ch === ZWNJ) items.push(["xp-1", "ZWNJ(1)"]);
+    }
+  } else {
+    for (const line of stego.split("\n")) {
+      let seenTab = false;
+      for (let i = line.length - 1; i >= 0; i--) {
+        if (line[i] === "\t") { seenTab = true; items.push(["xp-tb", "TAB(1)"]); }
+        else if (line[i] === " " && !seenTab) items.push(["xp-sp", "SP(0)"]);
+        else break;
+      }
+    }
+  }
+  const bytes = Math.floor(items.length / 8);
+  stats.textContent = items.length + " hidden bits · ~" + bytes + " bytes";
+  pills.innerHTML = items.slice(0, 32).map(([cls, lbl]) => "<span class=\"xp " + cls + "\">" + lbl + "</span>").join("") +
+    (items.length > 32 ? "<span class=\"xp\" style=\"color:var(--text-dim)\">+" + (items.length - 32) + " more bits</span>" : "");
+  box.classList.add("show");
+}
+
+function switchTab(name) {
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.tab === name));
+  document.querySelectorAll(".tab-content").forEach(c => c.style.display = "none");
+  const target = document.getElementById("tab-" + name);
+  if (target) target.style.display = "block";
+}
+
+document.getElementById("enc-demo").addEventListener("click", () => {
+  document.getElementById("enc-cover").value = "The weather is clear today; see you at the north cafe at noon.";
+  document.getElementById("enc-secret").value = "the safe combination is 1234";
+  document.getElementById("enc-password").value = "demo-pass-2026";
+  document.getElementById("enc-btn").click();
+});
+
+const origEncBtn = document.getElementById("enc-btn");
+origEncBtn.addEventListener("click", () => {
+  setTimeout(() => {
+    const out = document.getElementById("enc-output").value;
+    const m = document.getElementById("enc-method").value;
+    renderXray(out, m);
+  }, 180);
+});
+
+document.getElementById("enc-clear").addEventListener("click", () => {
+  document.getElementById("xray-box").classList.remove("show");
+});
+
+document.getElementById("enc-send-dec").addEventListener("click", () => {
+  const out = document.getElementById("enc-output").value;
+  if (!out) { setStatus("enc-status", "encode a message first (or click Fill Example & Encode)", "error"); return; }
+  document.getElementById("dec-input").value = out;
+  document.getElementById("dec-password").value = document.getElementById("enc-password").value;
+  document.getElementById("dec-method").value = document.getElementById("enc-method").value;
+  switchTab("decode");
+  document.getElementById("dec-btn").click();
+});
+
+document.getElementById("enc-send-det").addEventListener("click", () => {
+  const out = document.getElementById("enc-output").value;
+  if (!out) { setStatus("enc-status", "encode a message first (or click Fill Example & Encode)", "error"); return; }
+  document.getElementById("det-input").value = out;
+  switchTab("detect");
+  document.getElementById("det-btn").click();
+});
+
+</script>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%274%27 fill=%27%23F3EFE6%27 stroke=%27%231A1917%27 stroke-width=%272%27/%3E%3Crect x=%277%27 y=%2713%27 width=%2718%27 height=%276%27 fill=%27%23B91C1C%27/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,600&display=swap" rel="stylesheet">
 <style>
-  :root {
-    --bg: #f3efe6;
-    --panel: #faf8f2;
-    --panel-2: #e8e2d4;
-    --border: #cbc2ae;
-    --text: #1a1917;
-    --text-dim: #5c564d;
+  :root, [data-theme="dark"] {
+    --bg: #141311;
+    --panel: #1c1a17;
+    --panel-2: #100f0d;
+    --input-bg: #12110e;
+    --border: #36322b;
+    --border-strong: #524b40;
+    --text: #f2ede4;
+    --text-dim: #b2aa9c;
+    --placeholder: #7a7265;
+    --accent: #e05245;
+    --accent-hover: #f06557;
+    --accent-ink: #ffffff;
+    --danger: #f87171;
+    --success: #2dd4bf;
+    --warn: #f59e0b;
+    --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --serif: "Newsreader", Georgia, serif;
+    color-scheme: dark;
+  }
+  [data-theme="light"] {
+    --bg: #e7e1d3;
+    --panel: #f6f2e9;
+    --panel-2: #dcd5c4;
+    --input-bg: #faf7f0;
+    --border: #bfb5a0;
+    --border-strong: #857a67;
+    --text: #181614;
+    --text-dim: #464038;
+    --placeholder: #6e675d;
     --accent: #b91c1c;
     --accent-hover: #991b1b;
+    --accent-ink: #faf8f2;
     --danger: #991b1b;
     --success: #0f766e;
-    --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --warn: #b45309;
+    color-scheme: light;
   }
   * { box-sizing: border-box; }
+  html { overflow-x: clip; }
   body {
     margin: 0;
-    background: var(--bg);
+    background-color: var(--bg);
+    background-image: linear-gradient(to bottom, rgba(255,255,255,0.018) 1px, transparent 1px);
+    background-size: 100% 30px;
     color: var(--text);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-    line-height: 1.5;
+    line-height: 1.55;
+    min-height: 100vh;
   }
-  main {
-    max-width: 1000px;
-    margin: 40px auto 80px;
-    padding: 0 24px;
+  [data-theme="light"] body {
+    background-image: linear-gradient(to bottom, rgba(26,24,22,0.03) 1px, transparent 1px);
   }
-  header { margin-bottom: 32px; }
-  h1 {
-    font-size: 24px;
-    font-weight: 600;
-    margin: 0 0 8px 0;
+  nav.top {
+    position: sticky; top: 0; z-index: 40;
+    background: color-mix(in srgb, var(--bg) 93%, transparent);
+    backdrop-filter: blur(10px);
+    border-bottom: 1.5px solid var(--border-strong);
+    padding: 11px 22px;
+    display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center;
+    font-family: var(--mono); font-size: 12px;
   }
-  .subtitle {
-    color: var(--text-dim);
-    font-size: 14px;
+  nav.top a { color: var(--text-dim); text-decoration: none; white-space: nowrap; padding: 4px 6px; border-radius: 4px; }
+  nav.top a:hover { color: var(--text); background: var(--panel); }
+  nav.top a.active { color: var(--accent); font-weight: 700; background: var(--panel); }
+  nav.top .brand { font-weight: 700; color: var(--text); margin-right: 6px; letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; }
+  .ts-theme-btn {
+    margin-left: auto; font-family: var(--mono); font-size: 11px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.06em; padding: 5px 11px; border-radius: 4px;
+    border: 1px solid var(--border-strong); background: var(--panel); color: var(--text); cursor: pointer;
   }
-  .source-link {
-    color: var(--accent);
-    text-decoration: none;
-    font-size: 13px;
-    margin-left: 8px;
-  }
-  .source-link:hover { color: var(--accent-hover); }
+  .ts-theme-btn:hover { border-color: var(--accent); color: var(--accent); }
 
-  .tabs {
-    display: flex;
-    gap: 4px;
-    margin-bottom: 24px;
-    border-bottom: 1px solid var(--border);
+  main { max-width: 980px; margin: 28px auto 72px; padding: 0 22px; }
+  header { margin-bottom: 24px; border-bottom: 1.5px solid var(--border-strong); padding-bottom: 18px; }
+  h1 { font-family: var(--serif); font-size: clamp(28px, 4vw, 38px); font-weight: 600; letter-spacing: -0.02em; margin: 0 0 8px 0; color: var(--text); display: flex; align-items: baseline; flex-wrap: wrap; gap: 12px; }
+  .source-link { font-family: var(--mono); color: var(--accent); text-decoration: none; font-size: 12px; font-weight: 600; }
+  .source-link:hover { text-decoration: underline; }
+  .subtitle { color: var(--text-dim); font-size: 14.5px; max-width: 740px; }
+
+  .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 700px) { .info-grid { grid-template-columns: 1fr; } }
+  .method-info { padding: 15px 17px; background: var(--panel); border: 1px solid var(--border-strong); border-radius: 6px; font-size: 13px; line-height: 1.58; color: var(--text-dim); }
+  .method-info .label { display: inline-block; padding: 2px 8px; background: var(--text); border-radius: 3px; color: var(--bg); font-family: var(--mono); font-size: 10.5px; font-weight: 700; margin-right: 8px; }
+
+  .ascii-art {
+    font-family: var(--mono); font-size: 12px; color: var(--text); white-space: pre; overflow-x: auto;
+    margin-top: 14px; padding: 12px 14px; background: var(--panel-2);
+    border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 5px;
   }
+  .ascii-art .zw { color: var(--accent); font-weight: 700; }
+  .ascii-art .ws { color: var(--success); font-weight: 700; }
+
+  .tabs { display: flex; gap: 6px; margin-top: 26px; margin-bottom: 18px; border-bottom: 1.5px solid var(--border-strong); }
   .tab {
-    padding: 10px 16px;
-    background: transparent;
-    color: var(--text-dim);
-    border: none;
-    cursor: pointer;
-    font-size: 14px;
-    border-bottom: 2px solid transparent;
-    margin-bottom: -1px;
+    font-family: var(--mono); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em;
+    padding: 10px 16px; background: transparent; color: var(--text-dim);
+    border: 0; border-bottom: 2.5px solid transparent; margin-bottom: -1.5px; cursor: pointer;
   }
-  .tab.active {
-    color: var(--text);
-    border-bottom-color: var(--accent);
-  }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 700; }
   .tab:hover:not(.active) { color: var(--text); }
 
-  .panel {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    padding: 20px;
-    margin-bottom: 16px;
+  .panel { background: var(--panel); border: 1px solid var(--border-strong); border-radius: 7px; padding: 20px; margin-bottom: 16px; }
+  .panel h2 { margin: 0 0 16px 0; font-size: 16px; font-weight: 700; color: var(--text); }
+  label { display: block; font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--text-dim); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.06em; }
+  textarea, input[type="text"], input[type="password"], select {
+    width: 100%; padding: 11px 12px; background: var(--input-bg); color: var(--text);
+    border: 1.5px solid var(--border-strong); border-radius: 5px;
+    font-family: var(--mono); font-size: 13px; margin-bottom: 13px;
   }
-  .panel h2 {
-    margin: 0 0 16px 0;
-    font-size: 15px;
-    font-weight: 600;
-    color: var(--text);
-  }
-  label {
-    display: block;
-    font-size: 12px;
-    color: var(--text-dim);
-    margin-bottom: 6px;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-  }
-  textarea, input[type="text"], input[type="password"] {
-    width: 100%;
-    padding: 10px 12px;
-    background: var(--panel-2);
-    color: var(--text);
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    font-family: var(--mono);
-    font-size: 13px;
-    margin-bottom: 12px;
-    resize: vertical;
-  }
-  textarea { min-height: 80px; }
-  input[type="text"]:focus, input[type="password"]:focus, textarea:focus {
-    outline: none;
-    border-color: var(--accent);
-  }
-  .row {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-  }
-  .row > * { flex: 1; margin-bottom: 0; }
+  select option { background: #1c1a17; color: #f2ede4; }
+  [data-theme="light"] select option { background: #f6f2e9; color: #181614; }
+  textarea::placeholder, input::placeholder { color: var(--placeholder); opacity: 1; }
+  textarea { min-height: 82px; resize: vertical; }
+  input:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
   .btn {
-    padding: 10px 16px;
-    background: var(--accent);
-    color: #faf8f2;
-    border: none;
-    border-radius: 4px;
-    cursor: pointer;
-    font-size: 13px;
-    font-weight: 600;
+    font-family: var(--mono); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
+    padding: 9px 15px; background: var(--accent); color: var(--accent-ink);
+    border: 1.5px solid var(--accent); border-radius: 5px; cursor: pointer;
   }
-  .btn:hover { background: var(--accent-hover); }
-  .btn-secondary {
-    background: var(--panel-2);
-    color: var(--text);
-    border: 1px solid var(--border);
-  }
-  .btn-secondary:hover {
-    background: var(--border);
-  }
-  .btn:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-  .actions {
-    display: flex;
-    gap: 8px;
-    margin-top: 4px;
-  }
-  .status {
-    margin-top: 12px;
-    padding: 8px 12px;
-    border-radius: 4px;
-    font-family: var(--mono);
-    font-size: 13px;
-    display: none;
-  }
+  .btn:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+  .btn-secondary { background: var(--panel-2); color: var(--text); border-color: var(--border-strong); }
+  .btn-secondary:hover { border-color: var(--accent); color: var(--accent); background: var(--panel); }
+  .btn-teal { background: color-mix(in srgb, var(--success) 16%, transparent); color: var(--success); border-color: var(--success); }
+  .btn-teal:hover { background: var(--success); color: var(--panel-2); }
+
+  .status { margin-top: 12px; padding: 10px 13px; border-radius: 5px; font-family: var(--mono); font-size: 12.5px; display: none; white-space: pre-wrap; }
   .status.show { display: block; }
-  .status.error {
-    background: rgba(185, 28, 28, 0.09);
-    color: var(--danger);
-    border: 1px solid rgba(185, 28, 28, 0.35);
-  }
-  .status.success {
-    background: rgba(15, 118, 110, 0.09);
-    color: var(--success);
-    border: 1px solid rgba(15, 118, 110, 0.35);
-  }
-  .status.info {
-    background: rgba(26, 25, 23, 0.06);
-    color: var(--accent);
-    border: 1px solid rgba(26, 25, 23, 0.25);
-  }
-  .info-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 24px;
-  }
-  @media (max-width: 700px) {
-    .info-grid { grid-template-columns: 1fr; }
-  }
-  .method-info {
-    padding: 16px;
-    background: var(--panel-2);
-    border-radius: 4px;
-    font-size: 13px;
-    line-height: 1.6;
-    color: var(--text-dim);
-  }
-  .method-info strong { color: var(--text); }
-  .method-info .label {
-    display: inline-block;
-    padding: 2px 8px;
-    background: var(--bg);
-    border-radius: 3px;
-    color: var(--text);
-    font-family: var(--mono);
-    font-size: 11px;
-    margin-right: 8px;
-  }
-  .ascii-art {
-    font-family: var(--mono);
-    font-size: 12px;
-    color: var(--text-dim);
-    white-space: pre;
-    overflow-x: auto;
-    margin-top: 12px;
-    padding: 8px;
-    background: var(--bg);
-    border-radius: 4px;
-  }
-  .ascii-art .zw { color: var(--accent); font-weight: bold; }
-  .ascii-art .ws { color: var(--success); font-weight: bold; }
-  footer {
-    margin-top: 60px;
-    padding-top: 24px;
-    border-top: 1px solid var(--border);
-    color: var(--text-dim);
-    font-size: 12px;
-  }
-  details {
-    margin-top: 12px;
-  }
-  details summary {
-    cursor: pointer;
-    color: var(--text-dim);
-    font-size: 13px;
-    padding: 4px 0;
-  }
-  details[open] summary { margin-bottom: 8px; }
-  * { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
-  *::-webkit-scrollbar { width: 8px; height: 8px; }
-  *::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+  .status.error { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent); }
+  .status.success { background: color-mix(in srgb, var(--success) 12%, transparent); color: var(--success); border: 1px solid color-mix(in srgb, var(--success) 40%, transparent); }
+  .status.info { background: var(--panel-2); color: var(--text); border: 1px solid var(--border-strong); }
 
-  body { background-image: linear-gradient(to bottom, rgba(26,25,23,0.03) 1px, transparent 1px); background-size: 100% 28px; }
-  header { border-bottom: 2px solid var(--text); padding-bottom: 18px; }
-  h1 { font-family: "Newsreader", Georgia, serif; font-size: 34px; font-weight: 600; letter-spacing: -0.02em; }
-  .panel { box-shadow: 3px 3px 0 rgba(26,25,23,0.06); border-radius: 4px; }
-  .tab { font-family: var(--mono); font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.06em; }
-  .tab.active { font-weight: 700; }
-  .btn { font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.04em; font-size: 12px; }
-  .method-info { border: 1px solid var(--border); }
-  .method-tag, .badge { background: var(--text) !important; color: var(--panel) !important; }
-  .diagram, .ascii, pre { background: var(--panel-2) !important; color: var(--text) !important; border: 1px solid var(--border) !important; border-left: 3px solid var(--accent) !important; }
+  .xray-box {
+    display: none; margin-top: 14px; padding: 13px 14px; border-radius: 6px;
+    background: var(--panel-2); border: 1px solid var(--border-strong);
+  }
+  .xray-box.show { display: block; }
+  .xray-hd { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; font-family: var(--mono); font-size: 11px; color: var(--text-dim); text-transform: uppercase; margin-bottom: 8px; }
+  .xray-hd strong { color: var(--accent); }
+  .xray-pills { display: flex; flex-wrap: wrap; gap: 4px; font-family: var(--mono); font-size: 10px; }
+  .xp { padding: 2px 5px; border-radius: 3px; font-weight: 700; }
+  .xp-0 { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
+  .xp-1 { background: color-mix(in srgb, var(--success) 20%, transparent); color: var(--success); }
+  .xp-sp { background: color-mix(in srgb, var(--warn) 22%, transparent); color: var(--warn); }
+  .xp-tb { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); }
 
+  footer { margin-top: 48px; padding-top: 18px; border-top: 1.5px solid var(--border-strong); color: var(--text-dim); font-family: var(--mono); font-size: 12px; }
+  details { margin-top: 12px; }
+  details summary { cursor: pointer; color: var(--text-dim); font-size: 13px; padding: 4px 0; }
+  * { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
 </style>
 </head>
 <body>
+<nav class="top">
+  <span class="brand">text-steganography</span>
+  <a href="index.html" class="active">demo</a>
+  <a href="whitespace.html">whitespace</a>
+  <a href="zero-width.html">zero-width</a>
+  <a href="lsb-image.html">image</a>
+  <a href="wav-lsb.html">audio</a>
+  <a href="frames-png-sequence.html">frames</a>
+</nav>
 <main>
   <header>
     <h1>text-steganography <a class="source-link" href="https://github.com/Saman-ghorayshi/text-steganography" target="_blank" rel="noopener">source on github</a></h1>
@@ -254,14 +257,7 @@
       Unicode characters or trailing whitespace. Decoding requires the password.
       Everything runs in your browser; nothing is uploaded.
     </div>
-    <div style="margin-top: 10px; font-size: 13px;">
-      New: step-by-step walkthroughs —
-      <a class="source-link" href="whitespace.html" style="margin-left: 4px">how the whitespace method works</a>
-      <a class="source-link" href="zero-width.html" style="margin-left: 4px">how the zero-width method works</a>
-      <a class="source-link" href="lsb-image.html" style="margin-left: 4px">how the image (PNG LSB) method works</a>
-      <a class="source-link" href="wav-lsb.html" style="margin-left: 4px">how the audio (WAV LSB) method works</a>
-      <a class="source-link" href="frames-png-sequence.html" style="margin-left: 4px">how the frames (PNG sequence) method works</a>
-    </div>
+    
   </header>
 
   <div class="info-grid">
@@ -312,6 +308,7 @@
       </select>
       <div class="actions">
         <button class="btn" id="enc-btn">Encode</button>
+        <button class="btn btn-teal" id="enc-demo" type="button">Fill Example &amp; Encode</button>
         <button class="btn btn-secondary" id="enc-clear">Clear</button>
       </div>
       <div class="status" id="enc-status"></div>
@@ -319,6 +316,12 @@
       <textarea id="enc-output" readonly placeholder="encoded text will appear here"></textarea>
       <div class="actions">
         <button class="btn btn-secondary" id="enc-copy">Copy output</button>
+        <button class="btn btn-teal" id="enc-send-dec" type="button">Send to Decode &rarr;</button>
+        <button class="btn btn-secondary" id="enc-send-det" type="button">Inspect in Detect &rarr;</button>
+      </div>
+      <div class="xray-box" id="xray-box">
+        <div class="xray-hd"><span>Invisible-Byte X-Ray Inspector</span><strong id="xray-stats">0 hidden chars</strong></div>
+        <div class="xray-pills" id="xray-pills"></div>
       </div>
     </div>
   </div>
