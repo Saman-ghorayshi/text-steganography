@@ -1,15 +1,8 @@
 # text-steganography
 
-<p align="left">
-  <a href="https://saman-ghorayshi.github.io/text-steganography/"><img alt="Live Demo" src="https://img.shields.io/badge/demo-live%20(zero%20backend)-3fb97a"></a>
-  <img alt="Python" src="https://img.shields.io/badge/Python-3.11%2B-3776ab">
-  <img alt="Crypto" src="https://img.shields.io/badge/crypto-Fernet%20(AES--128--CBC%20%2B%20HMAC)-2b6cb0">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-142%20pytest-2ea44f">
-</p>
+Hide secret messages inside plain text, PNG images, WAV audio, or PNG frames with password-based encryption. Runs both as a Python CLI and directly in the browser via the Web Crypto API.
 
-Hide secret messages inside plain text, images, audio, or video frames using five steganography methods, with password-based encryption. The hidden bytes are encrypted before encoding, so even if an attacker detects the payload, they cannot read the message without the password.
-
-[Live Browser Demo](https://saman-ghorayshi.github.io/text-steganography/) · **Zero backend, Web Crypto API**
+[Live Browser Demo](https://saman-ghorayshi.github.io/text-steganography/)
 
 ![text-steganography browser demo](docs/demo-screenshot.png)
 
