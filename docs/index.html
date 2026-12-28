@@ -3,20 +3,24 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>text-steganography demo</title>
+<title>text-steganography — Archival Cipher Desk</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%274%27 fill=%27%23F3EFE6%27 stroke=%27%231A1917%27 stroke-width=%272%27/%3E%3Crect x=%277%27 y=%2713%27 width=%2718%27 height=%276%27 fill=%27%23B91C1C%27/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,600&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg: #0d1117;
-    --panel: #161b22;
-    --panel-2: #21262d;
-    --border: #30363d;
-    --text: #c9d1d9;
-    --text-dim: #8b949e;
-    --accent: #58a6ff;
-    --accent-hover: #79b8ff;
-    --danger: #f85149;
-    --success: #56d364;
-    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --bg: #f3efe6;
+    --panel: #faf8f2;
+    --panel-2: #e8e2d4;
+    --border: #cbc2ae;
+    --text: #1a1917;
+    --text-dim: #5c564d;
+    --accent: #b91c1c;
+    --accent-hover: #991b1b;
+    --danger: #991b1b;
+    --success: #0f766e;
+    --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
   * { box-sizing: border-box; }
   body {
@@ -118,7 +122,7 @@
   .btn {
     padding: 10px 16px;
     background: var(--accent);
-    color: #0d1117;
+    color: #faf8f2;
     border: none;
     border-radius: 4px;
     cursor: pointer;
@@ -153,19 +157,19 @@
   }
   .status.show { display: block; }
   .status.error {
-    background: rgba(248, 81, 73, 0.15);
+    background: rgba(185, 28, 28, 0.09);
     color: var(--danger);
-    border: 1px solid rgba(248, 81, 73, 0.3);
+    border: 1px solid rgba(185, 28, 28, 0.35);
   }
   .status.success {
-    background: rgba(86, 211, 100, 0.15);
+    background: rgba(15, 118, 110, 0.09);
     color: var(--success);
-    border: 1px solid rgba(86, 211, 100, 0.3);
+    border: 1px solid rgba(15, 118, 110, 0.35);
   }
   .status.info {
-    background: rgba(88, 166, 255, 0.1);
+    background: rgba(26, 25, 23, 0.06);
     color: var(--accent);
-    border: 1px solid rgba(88, 166, 255, 0.3);
+    border: 1px solid rgba(26, 25, 23, 0.25);
   }
   .info-grid {
     display: grid;
@@ -227,6 +231,18 @@
   * { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
   *::-webkit-scrollbar { width: 8px; height: 8px; }
   *::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  body { background-image: linear-gradient(to bottom, rgba(26,25,23,0.03) 1px, transparent 1px); background-size: 100% 28px; }
+  header { border-bottom: 2px solid var(--text); padding-bottom: 18px; }
+  h1 { font-family: "Newsreader", Georgia, serif; font-size: 34px; font-weight: 600; letter-spacing: -0.02em; }
+  .panel { box-shadow: 3px 3px 0 rgba(26,25,23,0.06); border-radius: 4px; }
+  .tab { font-family: var(--mono); font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .tab.active { font-weight: 700; }
+  .btn { font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.04em; font-size: 12px; }
+  .method-info { border: 1px solid var(--border); }
+  .method-tag, .badge { background: var(--text) !important; color: var(--panel) !important; }
+  .diagram, .ascii, pre { background: var(--panel-2) !important; color: var(--text) !important; border: 1px solid var(--border) !important; border-left: 3px solid var(--accent) !important; }
+
 </style>
 </head>
 <body>
