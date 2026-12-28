@@ -4,82 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>text-steganography — Cipher Lab &amp; Steganography Workbench</title>
-<script src="theme.js">
-// ---------- X-Ray & 1-click workflow helpers ----------
-function renderXray(stego, method) {
-  const box = document.getElementById("xray-box");
-  const pills = document.getElementById("xray-pills");
-  const stats = document.getElementById("xray-stats");
-  if (!stego) { box.classList.remove("show"); return; }
-  const items = [];
-  if (method === "zw") {
-    for (const ch of stego) {
-      if (ch === ZWS) items.push(["xp-0", "ZWSP(0)"]);
-      else if (ch === ZWNJ) items.push(["xp-1", "ZWNJ(1)"]);
-    }
-  } else {
-    for (const line of stego.split("\n")) {
-      let seenTab = false;
-      for (let i = line.length - 1; i >= 0; i--) {
-        if (line[i] === "\t") { seenTab = true; items.push(["xp-tb", "TAB(1)"]); }
-        else if (line[i] === " " && !seenTab) items.push(["xp-sp", "SP(0)"]);
-        else break;
-      }
-    }
-  }
-  const bytes = Math.floor(items.length / 8);
-  stats.textContent = items.length + " hidden bits · ~" + bytes + " bytes";
-  pills.innerHTML = items.slice(0, 32).map(([cls, lbl]) => "<span class=\"xp " + cls + "\">" + lbl + "</span>").join("") +
-    (items.length > 32 ? "<span class=\"xp\" style=\"color:var(--text-dim)\">+" + (items.length - 32) + " more bits</span>" : "");
-  box.classList.add("show");
-}
-
-function switchTab(name) {
-  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.tab === name));
-  document.querySelectorAll(".tab-content").forEach(c => c.style.display = "none");
-  const target = document.getElementById("tab-" + name);
-  if (target) target.style.display = "block";
-}
-
-document.getElementById("enc-demo").addEventListener("click", () => {
-  document.getElementById("enc-cover").value = "The weather is clear today; see you at the north cafe at noon.";
-  document.getElementById("enc-secret").value = "the safe combination is 1234";
-  document.getElementById("enc-password").value = "demo-pass-2026";
-  document.getElementById("enc-btn").click();
-});
-
-const origEncBtn = document.getElementById("enc-btn");
-origEncBtn.addEventListener("click", () => {
-  setTimeout(() => {
-    const out = document.getElementById("enc-output").value;
-    const m = document.getElementById("enc-method").value;
-    renderXray(out, m);
-  }, 180);
-});
-
-document.getElementById("enc-clear").addEventListener("click", () => {
-  document.getElementById("xray-box").classList.remove("show");
-});
-
-document.getElementById("enc-send-dec").addEventListener("click", () => {
-  const out = document.getElementById("enc-output").value;
-  if (!out) { setStatus("enc-status", "encode a message first (or click Fill Example & Encode)", "error"); return; }
-  document.getElementById("dec-input").value = out;
-  document.getElementById("dec-password").value = document.getElementById("enc-password").value;
-  document.getElementById("dec-method").value = document.getElementById("enc-method").value;
-  switchTab("decode");
-  document.getElementById("dec-btn").click();
-});
-
-document.getElementById("enc-send-det").addEventListener("click", () => {
-  const out = document.getElementById("enc-output").value;
-  if (!out) { setStatus("enc-status", "encode a message first (or click Fill Example & Encode)", "error"); return; }
-  document.getElementById("det-input").value = out;
-  switchTab("detect");
-  document.getElementById("det-btn").click();
-});
-
-</script>
+<script src="theme.js"></script>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%274%27 fill=%27%23F3EFE6%27 stroke=%27%231A1917%27 stroke-width=%272%27/%3E%3Crect x=%277%27 y=%2713%27 width=%2718%27 height=%276%27 fill=%27%23B91C1C%27/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -688,6 +613,81 @@ document.getElementById("det-btn").addEventListener("click", () => {
     setStatus("det-status", lines.join("\n"), "error");
   }
 });
+
+// ---------- X-Ray & 1-click workflow helpers ----------
+function renderXray(stego, method) {
+  const box = document.getElementById("xray-box");
+  const pills = document.getElementById("xray-pills");
+  const stats = document.getElementById("xray-stats");
+  if (!stego) { box.classList.remove("show"); return; }
+  const items = [];
+  if (method === "zw") {
+    for (const ch of stego) {
+      if (ch === ZWS) items.push(["xp-0", "ZWSP(0)"]);
+      else if (ch === ZWNJ) items.push(["xp-1", "ZWNJ(1)"]);
+    }
+  } else {
+    for (const line of stego.split("\n")) {
+      let seenTab = false;
+      for (let i = line.length - 1; i >= 0; i--) {
+        if (line[i] === "\t") { seenTab = true; items.push(["xp-tb", "TAB(1)"]); }
+        else if (line[i] === " " && !seenTab) items.push(["xp-sp", "SP(0)"]);
+        else break;
+      }
+    }
+  }
+  const bytes = Math.floor(items.length / 8);
+  stats.textContent = items.length + " hidden bits · ~" + bytes + " bytes";
+  pills.innerHTML = items.slice(0, 32).map(([cls, lbl]) => "<span class=\"xp " + cls + "\">" + lbl + "</span>").join("") +
+    (items.length > 32 ? "<span class=\"xp\" style=\"color:var(--text-dim)\">+" + (items.length - 32) + " more bits</span>" : "");
+  box.classList.add("show");
+}
+
+function switchTab(name) {
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.tab === name));
+  document.querySelectorAll(".tab-content").forEach(c => c.style.display = "none");
+  const target = document.getElementById("tab-" + name);
+  if (target) target.style.display = "block";
+}
+
+document.getElementById("enc-demo").addEventListener("click", () => {
+  document.getElementById("enc-cover").value = "The weather is clear today; see you at the north cafe at noon.";
+  document.getElementById("enc-secret").value = "the safe combination is 1234";
+  document.getElementById("enc-password").value = "demo-pass-2026";
+  document.getElementById("enc-btn").click();
+});
+
+const origEncBtn = document.getElementById("enc-btn");
+origEncBtn.addEventListener("click", () => {
+  setTimeout(() => {
+    const out = document.getElementById("enc-output").value;
+    const m = document.getElementById("enc-method").value;
+    renderXray(out, m);
+  }, 180);
+});
+
+document.getElementById("enc-clear").addEventListener("click", () => {
+  document.getElementById("xray-box").classList.remove("show");
+});
+
+document.getElementById("enc-send-dec").addEventListener("click", () => {
+  const out = document.getElementById("enc-output").value;
+  if (!out) { setStatus("enc-status", "encode a message first (or click Fill Example & Encode)", "error"); return; }
+  document.getElementById("dec-input").value = out;
+  document.getElementById("dec-password").value = document.getElementById("enc-password").value;
+  document.getElementById("dec-method").value = document.getElementById("enc-method").value;
+  switchTab("decode");
+  document.getElementById("dec-btn").click();
+});
+
+document.getElementById("enc-send-det").addEventListener("click", () => {
+  const out = document.getElementById("enc-output").value;
+  if (!out) { setStatus("enc-status", "encode a message first (or click Fill Example & Encode)", "error"); return; }
+  document.getElementById("det-input").value = out;
+  switchTab("detect");
+  document.getElementById("det-btn").click();
+});
+
 </script>
 </body>
 </html>
